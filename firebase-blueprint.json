@@ -1,0 +1,119 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and balance information.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "dob": { "type": "string", "format": "date", "description": "Date of birth (ISO)" },
+        "nic": { "type": "string", "description": "National Identity Card number" },
+        "phone": { "type": "string", "description": "Phone number" },
+        "balance": { "type": "number", "description": "Real wallet balance" },
+        "demoBalance": { "type": "number", "description": "Free demo account balance" },
+        "totalPoints": { "type": "number" },
+        "freePlays": { "type": "integer", "description": "Number of free matches remaining" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "dob", "nic", "phone", "balance", "demoBalance", "freePlays"]
+    },
+    "Game": {
+      "title": "Game Record",
+      "description": "Records of games played and bets placed.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "betAmount": { "type": "number" },
+        "gameMode": { "type": "string", "enum": ["solo", "local2p"] },
+        "score": {
+          "type": "object",
+          "properties": {
+            "white": { "type": "number" },
+            "black": { "type": "number" },
+            "total": { "type": "number" }
+          }
+        },
+        "p2Score": {
+          "type": "object",
+          "properties": {
+            "total": { "type": "number" }
+          }
+        },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "outcome": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "betAmount", "status"]
+    },
+    "Withdrawal": {
+      "title": "Withdrawal Request",
+      "description": "Request to withdraw funds to a bank account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "bankDetails": {
+          "type": "object",
+          "properties": {
+            "bank": { "type": "string", "description": "Bank name" },
+            "accountNumber": { "type": "string", "description": "Bank account number" },
+            "name": { "type": "string", "description": "Owner's name" }
+          },
+          "required": ["bank", "accountNumber", "name"]
+        },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "bankDetails", "status", "createdAt"]
+    },
+    "Deposit": {
+      "title": "Deposit Request",
+      "description": "Request to deposit funds, supported by a receipt image.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "receiptImage": { "type": "string", "description": "Base64 encoded string of the receipt image" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "receiptImage", "status", "createdAt"]
+    },
+    "Leaderboard": {
+      "title": "Leaderboard Entry",
+      "description": "Global leaderboard entry for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "totalPoints": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "totalPoints"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Individual user accounts and balances"
+    },
+    "/leaderboard/{userId}": {
+      "schema": "Leaderboard",
+      "description": "Global user rankings"
+    },
+    "/games/{gameId}": {
+      "schema": "Game",
+      "description": "Historical record of games and bets"
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": "Withdrawal",
+      "description": "Withdrawal requests for manual processing"
+    },
+    "/deposits/{depositId}": {
+      "schema": "Deposit",
+      "description": "Deposit requests for manual verification"
+    }
+  }
+}

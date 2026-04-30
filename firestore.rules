@@ -1,0 +1,118 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validations ---
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'dob', 'nic', 'phone', 'balance', 'demoBalance', 'freePlays', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() <= 256
+        && data.dob is string && data.dob.size() == 10 // YYYY-MM-DD
+        && data.nic is string && data.nic.size() >= 10 && data.nic.size() <= 15
+        && data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 15
+        && data.balance is number && data.balance >= 500
+        && data.demoBalance is number && data.demoBalance >= 0
+        && data.freePlays is int && data.freePlays >= 0
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidGame(data) {
+      return data.keys().hasAll(['userId', 'betAmount', 'status', 'createdAt', 'isFreePlay', 'accountType'])
+        && data.userId == request.auth.uid
+        && data.betAmount is number && data.betAmount >= 0
+        && data.isFreePlay is bool
+        && data.accountType in ['real', 'demo']
+        && data.status in ['active', 'completed']
+        && data.createdAt == request.time;
+    }
+
+    function isValidWithdrawal(data) {
+      return data.keys().hasAll(['userId', 'amount', 'bankDetails', 'status', 'createdAt'])
+        && data.keys().size() == 5
+        && data.userId == request.auth.uid
+        && data.amount is number && data.amount > 0
+        && data.status == 'pending'
+        && data.createdAt == request.time
+        && data.bankDetails.keys().hasAll(['bank', 'accountNumber', 'name'])
+        && data.bankDetails.keys().size() == 3
+        && data.bankDetails.bank is string && data.bankDetails.bank.size() <= 100
+        && data.bankDetails.accountNumber is string && data.bankDetails.accountNumber.size() <= 50
+        && data.bankDetails.name is string && data.bankDetails.name.size() <= 100;
+    }
+
+    function isValidDeposit(data) {
+      return data.keys().hasAll(['userId', 'amount', 'receiptImage', 'status', 'createdAt'])
+        && data.keys().size() == 5
+        && data.userId == request.auth.uid
+        && data.amount is number && data.amount > 0
+        && data.status == 'pending'
+        && data.createdAt == request.time
+        && data.receiptImage is string && data.receiptImage.size() <= 1048576;
+    }
+
+    // --- Collection Routes ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) 
+        && incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'demoBalance', 'freePlays', 'updatedAt', 'totalPoints'])
+        && incoming().updatedAt == request.time;
+    }
+
+    match /leaderboard/{userId} {
+      allow list: if isSignedIn();
+      allow get: if isSignedIn();
+      allow create, update: if isOwner(userId)
+        && incoming().userId == request.auth.uid
+        && incoming().totalPoints is number;
+    }
+
+    match /games/{gameId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidGame(incoming());
+      allow update: if isSignedIn() && existing().userId == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['score', 'status', 'outcome'])
+        && incoming().status == 'completed';
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidWithdrawal(incoming());
+    }
+
+    match /deposits/{depositId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidDeposit(incoming());
+    }
+  }
+}
